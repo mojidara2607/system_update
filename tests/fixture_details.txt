@@ -1,0 +1,47 @@
+(1/7) AnyDesk [AnyDesk.AnyDesk]
+Version: ad 9.8.3
+Publisher: AnyDesk Software GmbH
+Local Identifier: ARP\Machine\X86\AnyDesk
+Installer Category: exe
+Installed Scope: Machine
+Available Upgrades:
+  winget [9.8.4]
+
+(2/7) Claude [Anthropic.Claude]
+Version: 3.6556.2.0
+Local Identifier: MSIX\Claude_3.6556.2.0_x64__pzs8sxrjxfjjc
+Installer Category: msix
+Available Upgrades:
+  winget [6.28899.6]
+
+(3/7) Microsoft Visual C++ v14 Redistributable (x64) - 14.51.36247 [Microsoft.VCRedist.2015+.x64]
+Version: 14.51.36247.0
+Publisher: Microsoft Corporation [MSFT]
+Local Identifier: ARP\Machine\X86\{00000000-0000-0000-0000-000000000000}
+Available Upgrades:
+  winget [14.52.37029.0]
+
+(4/7) Cursor (User) [Anysphere.Cursor]
+Version: 3.29.15
+Local Identifier: ARP\User\X64\cursor
+Installed Scope: User
+Available Upgrades:
+  winget [3.31.15]
+
+(5/7) Wampserver64 3.3.7 [Wampserver.Wampserver]
+Version: 3.3.7
+Local Identifier: ARP\Machine\X86\wamp
+Available Upgrades:
+  winget [3.4.0]
+
+(6/7) Editor [x64] [Vendor.Editor]
+Versione: 1.0
+Identificatore locale: ARP\User\X64\editor
+Aggiornamenti disponibili:
+  msstore [2.0]
+  winget [2.0]
+
+(7/7) Keine Aktualisierung [Vendor.NoUpgrade]
+Version: 1.0
+Lokaler Bezeichner: ARP\Machine\X64\nope
+26 upgrades available.

@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Winget Pulse | Windows Package & Update Manager</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        brand: {
+                            50: '#eef2ff',
+                            100: '#e0e7ff',
+                            500: '#6366f1',
+                            600: '#4f46e5',
+                            700: '#4338ca',
+                            900: '#312e81'
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- Custom CSS -->
+    <link rel="stylesheet" href="assets/css/style.css?v=2.0.0">
+</head>
+<body class="bg-slate-50 text-slate-800 min-h-screen flex flex-col selection:bg-indigo-500 selection:text-white">
+
+    <!-- Toast Notification Container -->
+    <div id="toastContainer" class="fixed top-5 right-5 z-50 flex flex-col gap-2 max-w-sm pointer-events-none"></div>
+
+    <!-- Top Navigation Bar -->
+    <header class="glass-panel sticky top-0 z-40 border-b border-slate-200/90 px-6 py-4 shadow-sm">
+        <div class="max-w-7xl mx-auto flex items-center justify-between gap-4">
+            
+            <!-- Logo & Title -->
+            <div class="flex items-center gap-3.5">
+                <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-indigo-600 to-violet-600 flex items-center justify-center text-white shadow-md shadow-indigo-500/20">
+                    <i data-lucide="package-search" class="w-5 h-5"></i>
+                </div>
+                <div>
+                    <div class="flex items-center gap-2">
+                        <h1 class="font-extrabold text-lg tracking-tight text-slate-900">
+                            Winget Pulse
+                        </h1>
+                        <span class="text-[10px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200">
+                            Light Edition
+                        </span>
+                    </div>
+                    <p class="text-xs text-slate-500">Windows Package & System Update Center</p>
+                </div>
+            </div>
+
+            <!-- System Spec Pills -->
+            <div class="hidden md:flex items-center gap-2">
+                <div class="flex items-center gap-1.5 px-3 py-1 rounded-full bg-white border border-slate-200 text-xs text-slate-700 shadow-sm">
+                    <i data-lucide="monitor" class="w-3.5 h-3.5 text-indigo-600"></i>
+                    <span id="osBadge" class="font-medium">Detecting Windows...</span>
+                </div>
+                <div class="flex items-center gap-1.5 px-3 py-1 rounded-full bg-white border border-slate-200 text-xs text-slate-700 shadow-sm">
+                    <i data-lucide="terminal-square" class="w-3.5 h-3.5 text-emerald-600"></i>
+                    <span id="wingetBadge" class="font-medium">Winget</span>
+                </div>
+                <div id="privilegeBadge" class="px-3 py-1 rounded-full text-xs font-semibold bg-slate-100 text-slate-700 border border-slate-200">
+                    Standard User
+                </div>
+            </div>
+
+            <!-- Controls -->
+            <div class="flex items-center gap-2.5">
+                <!-- Scan Button -->
+                <button id="scanBtn" class="flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold bg-indigo-600 hover:bg-indigo-700 text-white shadow-md shadow-indigo-600/20 transition-all active:scale-95">
+                    <i data-lucide="refresh-cw" id="scanSpinner" class="w-3.5 h-3.5 hidden animate-spin"></i>
+                    <span id="scanLabel">Scan Updates</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Content Container -->
+    <main class="max-w-7xl mx-auto w-full px-6 py-8 flex-1 flex flex-col gap-7">
+
+        <!-- Live Progress Bar (Hidden by default, shown during update) -->
+        <div id="progressBar" class="bg-white p-5 rounded-2xl border border-indigo-200 shadow-md hidden transition-all">
+            <div class="flex items-center justify-between mb-2">
+                <div class="flex items-center gap-2.5">
+                    <span class="w-2.5 h-2.5 rounded-full bg-indigo-600 animate-ping"></span>
+                    <div class="min-w-0"><div id="progressLabel" class="text-xs font-semibold text-indigo-900 font-mono">Updating package...</div><div id="progressStep" class="text-[11px] text-slate-500 font-mono mt-0.5"></div></div>
+                </div>
+                <div class="flex items-center gap-3">
+                    <span id="progressPercent" class="text-xs font-bold text-indigo-600 font-mono">0%</span>
+                    <button id="resetStatusBtn" class="px-2.5 py-1 text-[11px] font-semibold text-rose-600 hover:text-white hover:bg-rose-600 border border-rose-200 hover:border-rose-600 rounded-lg transition-all shadow-sm active:scale-95 cursor-pointer" title="Stop the running update">
+                        Cancel
+                    </button>
+                </div>
+            </div>
+            <div class="w-full bg-slate-100 rounded-full h-2.5 overflow-hidden border border-slate-200">
+                <div id="progressFill" class="bg-gradient-to-r from-indigo-600 to-violet-600 h-2.5 rounded-full transition-all duration-300 w-0"></div>
+            </div>
+        </div>
+
+        <!-- Scan error (Hidden unless the last scan failed) -->
+        <div id="scanError" class="hidden bg-rose-50 border border-rose-200 text-rose-800 text-xs font-semibold rounded-2xl px-5 py-3"></div>
+
+        <!-- Results of the last update run -->
+        <div id="resultsPanel" class="hidden bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
+            <div class="flex items-center justify-between gap-4 mb-2">
+                <h2 id="resultsTitle" class="text-sm font-bold text-slate-900"></h2>
+                <button id="resultsClose" class="text-slate-400 hover:text-slate-700 text-lg leading-none px-2" aria-label="Close">&times;</button>
+            </div>
+            <div id="resultsList"></div>
+        </div>
+
+        <!-- Metric KPI Overview Cards -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+            
+            <!-- Card 1: Total Pending -->
+            <div class="glass-card rounded-2xl p-5 flex flex-col justify-between">
+                <div class="flex items-center justify-between">
+                    <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">Total Updates</span>
+                    <div class="w-9 h-9 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center border border-indigo-100">
+                        <i data-lucide="sparkles" class="w-4 h-4"></i>
+                    </div>
+                </div>
+                <div class="mt-4 flex items-baseline gap-2">
+                    <span id="totalCount" class="text-3xl font-extrabold tracking-tight text-slate-900">0</span>
+                    <span class="text-xs text-indigo-600 font-semibold">Available</span>
+                </div>
+                <div id="lastScanTime" class="text-[11px] text-slate-400 mt-2 font-mono">Checking status...</div>
+            </div>
+
+            <!-- Card 2: Normal / User Updates -->
+            <div class="glass-card rounded-2xl p-5 flex flex-col justify-between border-emerald-200/80 bg-gradient-to-br from-white to-emerald-50/30">
+                <div class="flex items-center justify-between">
+                    <span class="text-xs font-semibold uppercase tracking-wider text-emerald-700">Normal (No Admin)</span>
+                    <div class="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center border border-emerald-100">
+                        <i data-lucide="user-check" class="w-4 h-4"></i>
+                    </div>
+                </div>
+                <div class="mt-4 flex items-baseline gap-2">
+                    <span id="userCount" class="text-3xl font-extrabold tracking-tight text-emerald-600">0</span>
+                    <span class="text-xs text-emerald-600 font-semibold">Ready to Update</span>
+                </div>
+                <div class="text-[11px] text-emerald-600/80 mt-2">No administrator permission needed</div>
+            </div>
+
+            <!-- Card 3: Administrator Required -->
+            <div class="glass-card rounded-2xl p-5 flex flex-col justify-between border-amber-200/80 bg-gradient-to-br from-white to-amber-50/30">
+                <div class="flex items-center justify-between">
+                    <span class="text-xs font-semibold uppercase tracking-wider text-amber-700">Admin Required</span>
+                    <div class="w-9 h-9 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center border border-amber-100">
+                        <i data-lucide="shield-alert" class="w-4 h-4"></i>
+                    </div>
+                </div>
+                <div class="mt-4 flex items-baseline gap-2">
+                    <span id="adminCount" class="text-3xl font-extrabold tracking-tight text-amber-600">0</span>
+                    <span class="text-xs text-amber-700 font-semibold">UAC Elevation</span>
+                </div>
+                <div class="text-[11px] text-amber-700/80 mt-2">Elevates safely in separate runner</div>
+            </div>
+
+            <!-- Card 4: Engine Status -->
+            <div class="glass-card rounded-2xl p-5 flex flex-col justify-between">
+                <div class="flex items-center justify-between">
+                    <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">Winget Status</span>
+                    <div class="w-9 h-9 rounded-xl bg-slate-100 text-slate-600 flex items-center justify-center border border-slate-200">
+                        <i data-lucide="cpu" class="w-4 h-4"></i>
+                    </div>
+                </div>
+                <div id="engineStatus" class="mt-4 text-sm font-bold text-slate-800">
+                    <span class="flex items-center gap-1.5 text-emerald-600"><span class="w-2 h-2 rounded-full bg-emerald-500"></span> Engine Ready</span>
+                </div>
+                <div class="text-[11px] text-slate-400 mt-2">Local CLI Bridge Connected</div>
+            </div>
+
+        </div>
+
+        <!-- Global Action Toolbar -->
+        <div class="glass-panel p-5 rounded-2xl border border-slate-200/90 shadow-sm flex flex-wrap items-center justify-between gap-4">
+            <div>
+                <h2 class="text-sm font-bold text-slate-900 tracking-wide">Quick Action Center</h2>
+                <p class="text-xs text-slate-500">Update packages in bulk with clean privilege handling</p>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-3">
+                
+                <!-- Update All Normal Apps -->
+                <button id="updateUserBtn" class="flex items-center gap-2 px-5 py-2.5 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white shadow-md shadow-emerald-600/20 transition-all active:scale-95 cursor-pointer">
+                    <i data-lucide="check-circle" class="w-4 h-4"></i>
+                    <span>Update All Normal Apps</span>
+                </button>
+
+                <!-- Update All Admin Apps -->
+                <button id="updateAdminBtn" class="flex items-center gap-2 px-5 py-2.5 rounded-xl text-xs font-bold bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-white shadow-md shadow-amber-500/20 transition-all active:scale-95 cursor-pointer">
+                    <i data-lucide="shield" class="w-4 h-4"></i>
+                    <span>Update All Admin Apps (UAC)</span>
+                </button>
+
+                <!-- Download Standalone Admin Script -->
+                <button id="downloadBatBtn" class="flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-semibold bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 shadow-sm transition-all active:scale-95" title="Download one-click .bat script to run elevated anytime">
+                    <i data-lucide="download" class="w-4 h-4 text-slate-500"></i>
+                    <span>Download Admin .BAT</span>
+                </button>
+
+            </div>
+        </div>
+
+        <!-- Filter Tabs & Search Controls -->
+        <div class="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-4">
+            
+            <!-- Category Tabs -->
+            <div class="flex items-center bg-slate-200/70 p-1 rounded-xl border border-slate-300/40 text-xs font-medium">
+                <button data-tab="all" class="filter-tab px-4 py-2 rounded-lg bg-white text-indigo-700 font-bold shadow-sm transition-all">
+                    All Updates
+                </button>
+                <button data-tab="user" class="filter-tab px-4 py-2 rounded-lg text-slate-600 hover:text-slate-900 transition-all">
+                    Normal (No Admin)
+                </button>
+                <button data-tab="admin" class="filter-tab px-4 py-2 rounded-lg text-slate-600 hover:text-slate-900 transition-all">
+                    Admin Permission Needed
+                </button>
+            </div>
+
+            <!-- Search and Sorting -->
+            <div class="flex items-center gap-3">
+                <div class="relative flex-1 sm:w-64">
+                    <i data-lucide="search" class="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400"></i>
+                    <input id="searchInput" type="text" placeholder="Search applications..." class="w-full bg-white border border-slate-200 rounded-xl pl-10 pr-4 py-2 text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 shadow-sm transition-all">
+                </div>
+
+                <select id="sortSelect" class="bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs text-slate-700 shadow-sm focus:outline-none focus:border-indigo-500">
+                    <option value="admin">Sort: Admin Needed First</option>
+                    <option value="name">Sort: Name (A-Z)</option>
+                    <option value="id">Sort: Package ID</option>
+                </select>
+            </div>
+
+        </div>
+
+        <!-- Packages Card Grid -->
+        <div id="packagesGrid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+            <!-- Dynamically populated by app.js -->
+        </div>
+
+        <!-- Empty State (Hidden when packages exist) -->
+        <div id="emptyState" class="hidden glass-panel p-12 rounded-2xl text-center flex flex-col items-center justify-center my-8 shadow-sm">
+            <div class="w-16 h-16 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center mb-4 border border-emerald-100">
+                <i data-lucide="check-check" class="w-8 h-8"></i>
+            </div>
+            <h3 id="emptyTitle" class="text-base font-bold text-slate-900">Scanning for updates...</h3>
+            <p id="emptyText" class="text-xs text-slate-500 max-w-sm mt-1"></p>
+        </div>
+
+        <!-- Real-Time Interactive Terminal Console -->
+        <div class="terminal-window rounded-2xl overflow-hidden mt-6">
+            <div class="bg-slate-900 px-5 py-3 border-b border-slate-800 flex items-center justify-between">
+                <div class="flex items-center gap-2">
+                    <div class="flex gap-1.5">
+                        <span class="w-3 h-3 rounded-full bg-rose-500 inline-block"></span>
+                        <span class="w-3 h-3 rounded-full bg-amber-500 inline-block"></span>
+                        <span class="w-3 h-3 rounded-full bg-emerald-500 inline-block"></span>
+                    </div>
+                    <span class="font-mono text-xs font-semibold text-slate-300 ml-2">Live Console Stream (Winget CLI)</span>
+                </div>
+
+                <div class="flex items-center gap-2">
+                    <button id="termClearBtn" class="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-[11px] text-slate-300 transition-colors">
+                        Clear
+                    </button>
+                    <button id="termCopyBtn" class="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-[11px] text-slate-300 transition-colors">
+                        Copy Logs
+                    </button>
+                </div>
+            </div>
+
+            <!-- Terminal Output Scroll Box -->
+            <div id="terminalOutput" class="p-4 h-56 overflow-y-auto font-mono text-xs text-slate-300 space-y-1 bg-[#0d1117]">
+                <div class="text-slate-500">// Terminal initialized. Waiting for commands...</div>
+            </div>
+        </div>
+
+    </main>
+
+    <!-- Footer -->
+    <footer class="border-t border-slate-200 py-6 text-center text-xs text-slate-500 bg-white">
+        Winget Pulse &copy; 2026 &mdash; Built with Windows Package Manager CLI
+    </footer>
+
+    <!-- Confirmation dialog -->
+    <div id="confirmModal" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-sm hidden">
+        <div class="bg-white max-w-md w-full rounded-2xl p-6 border border-amber-200 shadow-2xl relative" role="dialog" aria-modal="true" aria-labelledby="confirmTitle">
+            <div class="w-12 h-12 rounded-xl bg-amber-50 text-amber-600 border border-amber-100 flex items-center justify-center mb-4">
+                <i data-lucide="shield-alert" class="w-6 h-6"></i>
+            </div>
+            <h3 id="confirmTitle" class="text-base font-bold text-slate-900"></h3>
+            <p id="confirmText" class="text-xs text-slate-600 mt-2 leading-relaxed"></p>
+            <div class="flex items-center justify-end gap-3 mt-6">
+                <button id="confirmCancelBtn" class="px-4 py-2 rounded-xl text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 transition-colors">Cancel</button>
+                <button id="confirmOkBtn" class="px-5 py-2 rounded-xl text-xs font-bold bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-white shadow-md shadow-amber-500/20 transition-all active:scale-95"></button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Application Logic Scripts -->
+    <script src="assets/js/terminal.js?v=2.0.0"></script>
+    <script src="assets/js/app.js?v=2.0.1"></script>
+</body>
+</html>

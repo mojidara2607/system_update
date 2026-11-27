@@ -1,0 +1,13 @@
+# Always revalidate the page and its assets, so fixes are visible immediately.
+<IfModule mod_headers.c>
+    <FilesMatch "\.(html|js|css)$">
+        Header set Cache-Control "no-cache"
+    </FilesMatch>
+</IfModule>
+
+# Scripts, logs and runtime state are not web content.
+<IfModule mod_authz_core.c>
+    <FilesMatch "\.(ps1|bat|cmd|json|log|lock|tmp|txt|md)$">
+        Require all denied
+    </FilesMatch>
+</IfModule>
